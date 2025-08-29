@@ -26,6 +26,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow, format } from 'date-fns';
 import useToast from 'ui-component/Toast';
 import MainCard from 'ui-component/cards/MainCard';
+import { tokenExpired } from 'utils/common';
 
 const InternalJobList = () => {
     const [jobList, setJobList] = useState([]);
@@ -50,8 +51,7 @@ const InternalJobList = () => {
             console.error("Error fetching jobs:", error);
             showToast(error?.response?.data?.message || 'Failed to fetch jobs', 'error');
             if (error.response?.status === 401) {
-                localStorage.removeItem('token'); // Clear expired token
-                window.location.href = '/login'; // Redirect to login
+                tokenExpired()
               }
         } finally {
             setLoading(false);

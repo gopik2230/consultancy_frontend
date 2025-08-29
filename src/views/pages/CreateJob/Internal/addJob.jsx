@@ -11,12 +11,12 @@ import axios from 'axios';
 import useToast from 'ui-component/Toast';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
-import { get, post } from 'utils/api';
+import { get, post, put } from 'utils/api';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
 import { useParams } from 'react-router-dom';
-import AuthWrapper1 from 'views/pages/AuthWrapper1';
+import { tokenExpired } from 'utils/common';
 
 const modules = {
     toolbar: [
@@ -38,7 +38,7 @@ const InternalJob = () => {
     const user_id = JSON.parse(localStorage.getItem("userData"))?.id || null
     const [jobDetails, setJobDetails] = useState({
         job_title: "", job_description: "", job_category: "", priority_skills: [],
-        expeirence_from: "", expeirence_to: "", experience_type: "", location: "",
+        experience_from: "", experience_to: "", experience_type: "", location: "",
         budget_from: "", budget_to: "", notice_period: "", hiring_process: [],
         job_duration_from: null, job_duration_to: null, interview_date_from: null, interview_date_to: null,
         // EXAMPLE second page fields
@@ -54,14 +54,31 @@ const InternalJob = () => {
         if(id)  getJobById(id)
     },[id])
 
+    const setApiData = (apiData) => {
+        setJobDetails(prev => ({...prev, 
+            job_title: apiData?.job_title, job_description: apiData?.job_description, job_category: apiData?.job_category, priority_skills: apiData?.priority_skills,
+            experience_from: apiData?.experience_from == 0 ? '0' : apiData?.experience_from, experience_to: apiData?.experience_to == 0 ? '0' : apiData?.experience_to, experience_type: apiData?.experience_type,
+            location: apiData?.location, budget_from: apiData?.budget_from, budget_to: apiData?.budget_to, notice_period: apiData?.notice_period,
+            hiring_process: apiData?.hiring_process, job_duration_from: moment(apiData?.job_duration_from) || null, job_duration_to: moment(apiData?.job_duration_to) || null,
+            interview_date_from: moment(apiData?.interview_date_from) || null, interview_date_to: moment(apiData?.interview_date_to)
+        }))
+        setQuestionArray(apiData?.ScreeningQuestions)
+    }
+
+    console.log("questionArray ",questionArray)
+
     const getJobById = async() => {
         try {
             setLoading(true)
             const response = await get(`${import.meta.env.VITE_APP_BASE_URL}internal-job/${id}`);
+            if(response?.data?.job?.id) setApiData(response?.data?.job)
             console.log("response ",response)
             
         } catch(error) {
             console.log("error getJobById ",error)
+            if (error.response?.status === 401) {
+                tokenExpired()
+              }
         } finally {
             setLoading(false)
         }   
@@ -143,7 +160,7 @@ const InternalJob = () => {
     const handleNext = () => {
         const fieldsPage1 = [
             "job_title", "job_description", "job_category", "priority_skills",
-            "expeirence_from", "expeirence_to", "experience_type", "location",
+            "experience_from", "experience_to", "experience_type", "location",
             "notice_period", "hiring_process", "job_duration_from", "job_duration_to",
             "interview_date_from", "interview_date_to", "budget_from", "budget_to"
         ];
@@ -189,14 +206,32 @@ const InternalJob = () => {
         if(validation) {
             let obj1 = {...jobDetails, id:user_id, interview_date_from: moment(jobDetails?.interview_date_from).format('YYYY-MM-DD'), interview_date_to: moment(jobDetails?.interview_date_to).format('YYYY-MM-DD'), job_duration_from: moment(jobDetails?.job_duration_from).format('YYYY-MM-DD'), job_duration_to: moment(jobDetails?.job_duration_to).format('YYYY-MM-DD') };
             obj1.screen_questions = [...questionArray]
-            // console.log('questionArray ',questionArray)
             console.log("Final Submitted Values:", obj1);
-            makePost(obj1)
-            // console.log()
+            if(id) {
+                updateJobPost(obj1)
+            } else {
+                makePost(obj1)
+            }
         }
        
        
     };
+
+    const updateJobPost = async(reqData) => {
+        try {
+            const response = await put(`${import.meta.env.VITE_APP_BASE_URL}internal-job`, {...reqData, id: id})
+            console.log("edit response ")
+            if(response?.data?.message) {
+                showToast(response?.data?.message , 'success')
+            }
+        } catch(error) {
+            console.log("what so error ",error)
+            showToast(error?.response?.data?.message , 'error')
+            if (error.response?.status === 401) {
+                tokenExpired()
+            }
+        }
+    }
 
     const makePost = async(reqData) => {
         try {
@@ -208,7 +243,9 @@ const InternalJob = () => {
         } catch(error) {
             console.log("what so error ",error)
             showToast(error?.response?.data?.message , 'error')
-
+            if (error.response?.status === 401) {
+                tokenExpired()
+            }
         }
     }
 
@@ -314,23 +351,33 @@ const InternalJob = () => {
                             <Typography sx={{ fontWeight: "500" }}>Experience</Typography>
                             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems:"center" }}>
                                 <TextField
-                                    value={jobDetails.expeirence_from}
-                                    onChange={(e) => {if(floatRegx.test(e.target.value)) handleChange(e)}}
-                                    name='expeirence_from'
+                                     value={ jobDetails.experience_from !== undefined && jobDetails.experience_from !== null ? jobDetails.experience_from : ""}
+                                     onChange={(e) => {
+                                       const value = e.target.value;
+                                       if (floatRegx.test(value) || value === "") {
+                                         handleChange({ target: { name: "experience_from", value } });
+                                       }
+                                     }}
+                                    name='experience_from'
                                     placeholder='From'
-                                    error={Boolean(errors.expeirence_from)}
+                                    error={Boolean(errors.experience_from)}
                                 />
                                 <TextField
-                                    value={jobDetails.expeirence_to}
-                                    onChange={(e) => {if(floatRegx.test(e.target.value)) handleChange(e)}}
-                                    name='expeirence_to'
+                                      value={jobDetails.experience_to !== undefined && jobDetails.experience_to !== null ? jobDetails.experience_to : ""}
+                                      onChange={(e) => {
+                                        const value = e.target.value;
+                                        if (floatRegx.test(value) || value === "") {
+                                          handleChange({ target: { name: "experience_to", value } });
+                                        }
+                                      }}
+                                    name='experience_to'
                                     placeholder='To'
-                                    error={Boolean(errors.expeirence_to)}
+                                    error={Boolean(errors.experience_to)}
                                 />
                                 <Typography sx={{ fontWeight: "500" }}>Years</Typography>
                             </Box>
-                            {(errors.expeirence_from || errors.expeirence_to) && (
-                                <ErrorField>{errors.expeirence_from || errors.expeirence_to}</ErrorField>
+                            {(errors.experience_from || errors.experience_to) && (
+                                <ErrorField>{errors.experience_from || errors.experience_to}</ErrorField>
                             )}
                         </Box>
 
@@ -432,11 +479,13 @@ const InternalJob = () => {
                                 <DemoContainer components={['DatePicker', 'DatePicker']}>
                                     <DatePicker
                                         label="From"
+                                        format='DD/MM/YYYY'
                                         value={jobDetails.job_duration_from}
                                         onChange={(newValue) => handleChange(newValue, 'job_duration_from')}
                                     />
                                     <DatePicker
                                         label="To"
+                                        format='DD/MM/YYYY'
                                         value={jobDetails.job_duration_to}
                                         onChange={(newValue) => handleChange(newValue, 'job_duration_to')}
                                     />
@@ -454,11 +503,13 @@ const InternalJob = () => {
                                 <DemoContainer components={['DatePicker', 'DatePicker']}>
                                     <DatePicker
                                         label="From"
+                                        format='DD/MM/YYYY'
                                         value={jobDetails.interview_date_from}
                                         onChange={(newValue) => handleChange(newValue, 'interview_date_from')}
                                     />
                                     <DatePicker
                                         label="To"
+                                        format='DD/MM/YYYY'
                                         value={jobDetails.interview_date_to}
                                         onChange={(newValue) => handleChange(newValue, 'interview_date_to')}
                                     />
@@ -497,7 +548,7 @@ const InternalJob = () => {
                                 <TextField
                                     fullWidth
                                     // label="Question"
-                                    value={item.question}
+                                    value={item?.question}
                                     onChange={(e) => handleQuestionChange(index, 'question', e.target.value)}
                                     error={Boolean(errorsArray[index]?.question)}
                                     helperText={errorsArray[index]?.question}
@@ -507,7 +558,7 @@ const InternalJob = () => {
                                 <Typography sx={{ fontWeight: "500" }}>Answer Type</Typography>
                                 <TextField
                                     select
-                                    value={item.answerType}
+                                    value={item?.answerType}
                                     name='answerType'
                                     onChange={(e) => handleQuestionChange(index, 'answerType', e.target.value)}
                                     error={Boolean(errorsArray[index]?.answerType)}
@@ -524,7 +575,7 @@ const InternalJob = () => {
                             <Typography sx={{ fontWeight: "500" }}>Answer</Typography>
                                 <TextField
                                     fullWidth
-                                    value={item.answer}
+                                    value={item?.answer}
                                     error={Boolean(errorsArray[index]?.answer)}
                                     helperText={errorsArray[index]?.answer}
                                     onChange={(e) => {

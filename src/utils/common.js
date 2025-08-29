@@ -6,3 +6,8 @@ export const getRoleName = (roleId) => {
     };
     return roles[roleId] || '';
   };
+
+export const tokenExpired = (status) => {
+    localStorage.removeItem('token'); 
+    window.location.href = '/login'; 
+}
